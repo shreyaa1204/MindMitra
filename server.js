@@ -19,10 +19,9 @@ const __dirname = path.dirname(__filename);
 // Serve frontend
 app.use(express.static(path.join(__dirname, "public")));
 
-// ================= DATABASE =================
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB Connected"))
-  .catch(err => console.log("❌ DB Error:", err));
+// ================= IMPORTANT FIX =================
+// Prevent mongoose buffering timeout error
+mongoose.set("bufferCommands", false);
 
 // ================= GEMINI =================
 const ai = new GoogleGenAI({
@@ -31,7 +30,6 @@ const ai = new GoogleGenAI({
 
 // ================= MODELS =================
 
-// Journal (USER LINKED)
 const Journal = mongoose.model("Journal", {
   userEmail: String,
   text: String,
@@ -41,7 +39,6 @@ const Journal = mongoose.model("Journal", {
   date: { type: Date, default: Date.now }
 });
 
-// User
 const User = mongoose.model("User", {
   name: String,
   username: String,
@@ -63,7 +60,6 @@ const decideAction = (mood) => {
 
 // ================= ROUTES =================
 
-// Landing
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "login.html"));
 });
@@ -126,13 +122,11 @@ app.post("/journal", async (req, res) => {
   try {
     const { text, email } = req.body;
 
-    console.log("📥 Incoming Journal:", { text, email });
-
     if (!text || !email) {
       return res.status(400).json({ error: "Missing text or email" });
     }
 
-    // 1️⃣ Mood Detection
+    // Mood detection
     let moodData = { mood: "confused", reason: "AI failed" };
 
     try {
@@ -153,13 +147,11 @@ Text: ${text}`
       moodData = JSON.parse(clean);
 
     } catch (err) {
-      console.log("⚠️ Mood AI Error:", err.message);
+      console.log("Mood AI Error:", err.message);
     }
 
-    // 2️⃣ Decision Engine
     const actions = decideAction(moodData.mood);
 
-    // 3️⃣ Suggestions
     let sugData = {
       suggestions: ["Take rest", "Stay calm", "Reflect"],
       motivation: "Keep going 💪"
@@ -182,10 +174,9 @@ Return ONLY JSON:
       sugData = JSON.parse(clean);
 
     } catch (err) {
-      console.log("⚠️ Suggestion AI Error:", err.message);
+      console.log("Suggestion AI Error:", err.message);
     }
 
-    // 4️⃣ SAVE
     await Journal.create({
       userEmail: email,
       text,
@@ -194,9 +185,6 @@ Return ONLY JSON:
       suggestions: sugData.suggestions
     });
 
-    console.log("✅ Journal Saved");
-
-    // 5️⃣ RESPONSE
     res.json({
       mood: moodData.mood,
       reason: moodData.reason,
@@ -205,61 +193,31 @@ Return ONLY JSON:
     });
 
   } catch (err) {
-    console.log("❌ FINAL ERROR:", err);
+    console.log("Final Error:", err);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
 
-// ================= HISTORY =================
+// ================= START SERVER ONLY AFTER DB =================
 
-app.get("/history/:email", async (req, res) => {
+const startServer = async () => {
   try {
-    const data = await Journal.find({ userEmail: req.params.email })
-      .sort({ date: -1 });
-
-    res.json(data);
-
-  } catch (err) {
-    console.log("History Error:", err);
-    res.status(500).json({ error: "Error fetching history" });
-  }
-});
-
-// ================= INSIGHTS =================
-
-app.get("/insights/:email", async (req, res) => {
-  try {
-    const data = await Journal.find({ userEmail: req.params.email });
-
-    if (data.length === 0) {
-      return res.json({ message: "No data yet" });
-    }
-
-    const moodCount = {};
-    data.forEach(d => {
-      moodCount[d.mood] = (moodCount[d.mood] || 0) + 1;
+    await mongoose.connect(process.env.MONGO_URI, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true
     });
 
-    const topMood = Object.keys(moodCount).reduce((a, b) =>
-      moodCount[a] > moodCount[b] ? a : b
-    );
+    console.log("MongoDB Connected");
 
-    res.json({
-      totalEntries: data.length,
-      mostFrequentMood: topMood,
-      moodDistribution: moodCount
+    const PORT = process.env.PORT || 5000;
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
     });
 
   } catch (err) {
-    console.log("Insights Error:", err);
-    res.status(500).json({ error: "Error generating insights" });
+    console.error("MongoDB Connection Error:", err);
   }
-});
+};
 
-// ================= SERVER =================
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
+startServer();
