@@ -354,6 +354,15 @@ async function login(){
     alert("Invalid credentials");
   }
 }
+
+// Auto open login modal if redirected from signup
+window.onload = function () {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("login") === "true") {
+    openModal();
+  }
+};
+
 </script>
 
 </body>
