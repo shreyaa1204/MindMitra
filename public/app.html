@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MindMitra</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    :root {
+      --pink: #f472b6;
+      --purple: #8b5cf6;
+      --gradient: linear-gradient(135deg, #f472b6, #8b5cf6);
+      --card-bg: rgba(255,255,255,0.55);
+      --card-border: rgba(255,255,255,0.7);
+    }
+
+    html, body {
+      min-height: 100vh;
+    }
+
+    body {
+      background: linear-gradient(135deg, #fde8f5 0%, #e8d5f5 25%, #d5e8f5 50%, #fef3c7 75%, #fde8f5 100%);
+      background-size: 400% 400%;
+      animation: bgShift 12s ease infinite;
+      padding: 24px 28px 40px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    @keyframes bgShift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* ===== BRAIN CHARACTER BACKGROUND ===== */
+    .brain-bg {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 480px;
+      height: 480px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.22;
+      filter: blur(10px) saturate(1.4);
+      animation: brainFloat 7s ease-in-out infinite;
+    }
+
+    @keyframes brainFloat {
+      0%,100% { transform: translate(-50%,-50%) scale(1) rotate(0deg); }
+      50%      { transform: translate(-50%,-53%) scale(1.04) rotate(2deg); }
+    }
+
+    /* ===== GHOST CHARACTER (the cute blob face) ===== */
+    .ghost {
+      position: fixed;
+      bottom: 80px;
+      left: calc(50% - 20px);
+      width: 54px;
+      height: 64px;
+      z-index: 1;
+      pointer-events: none;
+      animation: ghostBob 3s ease-in-out infinite;
+    }
+
+    @keyframes ghostBob {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-10px); }
+    }
+
+    .ghost svg { width: 100%; height: 100%; }
+
+    /* ===== TOPBAR ===== */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+      position: relative;
+      z-index: 10;
+    }
+
+    #welcome {
+      font-size: 14px;
+      font-weight: 600;
+      color: #374151;
+      line-height: 1.4;
+    }
+
+    #welcome small {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #9ca3af;
+    }
+
+    .logout {
+      padding: 8px 18px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 50px;
+      border: none;
+      background: var(--gradient);
+      color: white;
+      cursor: pointer;
+      width: auto;
+      box-shadow: 0 4px 14px rgba(139,92,246,0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .logout:hover {
+      transform: scale(1.07);
+      box-shadow: 0 6px 20px rgba(139,92,246,0.4);
+    }
+
+    /* ===== TITLE ===== */
+    .app-title {
+      text-align: center;
+      font-family: 'Pacifico', cursive;
+      font-size: 58px;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 4px;
+      position: relative;
+      z-index: 10;
+      animation: titleFade 0.8s ease both;
+    }
+
+    /* small heart above title */
+    .app-title::after {
+      content: "♥";
+      position: absolute;
+      top: -8px;
+      right: calc(50% - 80px);
+      font-size: 16px;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: heartPop 2s ease-in-out infinite;
+    }
+
+    @keyframes titleFade { from{opacity:0;transform:translateY(-14px);} to{opacity:1;transform:translateY(0);} }
+    @keyframes heartPop  { 0%,100%{transform:scale(1);} 50%{transform:scale(1.3);} }
+
+    .subtitle {
+      text-align: center;
+      color: #9ca3af;
+      font-size: 13px;
+      margin-bottom: 28px;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* ===== GRID ===== */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      max-width: 1100px;
+      margin: auto;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* ===== GLASS CARDS ===== */
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      border-radius: 26px;
+      padding: 22px 24px;
+      border: 1.5px solid var(--card-border);
+      box-shadow:
+        0 8px 32px rgba(139,92,246,0.08),
+        0 2px 8px rgba(0,0,0,0.04),
+        inset 0 1px 1px rgba(255,255,255,0.8);
+      transition: transform 0.3s, box-shadow 0.3s;
+      animation: cardIn 0.6s ease both;
+    }
+
+    .card:nth-child(1) { animation-delay: 0.1s; }
+    .card:nth-child(2) { animation-delay: 0.2s; }
+    .card:nth-child(3) { animation-delay: 0.3s; }
+    .card:nth-child(4) { animation-delay: 0.4s; }
+    .card:nth-child(5) { animation-delay: 0.5s; }
+
+    @keyframes cardIn {
+      from { opacity:0; transform:translateY(20px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow:
+        0 16px 40px rgba(139,92,246,0.12),
+        0 4px 12px rgba(0,0,0,0.06),
+        inset 0 1px 1px rgba(255,255,255,0.8);
+    }
+
+    .full-width { grid-column: span 2; }
+
+    .card h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+
+    .card > p.card-sub {
+      font-size: 11.5px;
+      color: #9ca3af;
+      margin-bottom: 10px;
+    }
+
+    /* ===== TEXTAREA ===== */
+    textarea {
+      width: 100%;
+      height: 130px;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(229,231,235,0.8);
+      background: rgba(255,255,255,0.85);
+      margin-top: 6px;
+      outline: none;
+      font-size: 13px;
+      color: #4b5563;
+      resize: none;
+      transition: border 0.2s, box-shadow 0.2s;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    textarea:focus {
+      border-color: rgba(139,92,246,0.4);
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.08);
+    }
+
+    textarea::placeholder { color: #c4b5d0; }
+
+    /* ===== BUTTON ===== */
+    button.analyze-btn {
+      margin-top: 14px;
+      padding: 13px;
+      width: 100%;
+      border: none;
+      border-radius: 50px;
+      background: var(--gradient);
+      color: white;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 18px rgba(244,114,182,0.35);
+      transition: transform 0.2s, box-shadow 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    button.analyze-btn:hover {
+      transform: scale(1.03);
+      box-shadow: 0 6px 24px rgba(244,114,182,0.45);
+    }
+
+    button.analyze-btn:active { transform: scale(0.98); }
+
+    /* ===== INSIGHT BOXES ===== */
+    .insight-box {
+      background: rgba(255,255,255,0.75);
+      padding: 10px 14px;
+      border-radius: 14px;
+      margin: 8px 0;
+      font-size: 12.5px;
+      color: #4b5563;
+      border: 1px solid rgba(229,231,235,0.6);
+    }
+
+    .insight-box b { color: #374151; }
+    .insight-box ul { padding-left: 18px; margin-top: 4px; }
+    .insight-box ul li { margin: 3px 0; }
+
+    /* mood pill */
+    .mood-pill {
+      display: inline-block;
+      padding: 2px 12px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 600;
+      background: linear-gradient(90deg, #f9a8d4, #c4b5fd);
+      color: #fff;
+      margin-left: 6px;
+    }
+
+    /* ===== CALENDAR ===== */
+    .calendar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .day {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: #374151;
+      background: rgba(255,255,255,0.75);
+      border: 1.5px solid rgba(229,231,235,0.5);
+      transition: transform 0.2s;
+    }
+
+    .day:hover { transform: scale(1.15); }
+
+    .happy      { background: #d1fae5; border-color: #6ee7b7; }
+    .stressed   { background: #fee2e2; border-color: #fca5a5; }
+    .anxious    { background: #fef3c7; border-color: #fcd34d; }
+    .productive { background: #dbeafe; border-color: #93c5fd; }
+    .neutral    { background: #f3f4f6; border-color: #e5e7eb; }
+
+    /* legend */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .dot-happy      { background: #34d399; }
+    .dot-productive { background: #60a5fa; }
+    .dot-anxious    { background: #fbbf24; }
+    .dot-stressed   { background: #f87171; }
+    .dot-neutral    { background: #d1d5db; }
+
+    /* ===== HISTORY ===== */
+    .history-item {
+      background: rgba(255,255,255,0.72);
+      padding: 11px 14px;
+      border-radius: 14px;
+      margin: 6px 0;
+      font-size: 12.5px;
+      color: #4b5563;
+      border: 1px solid rgba(229,231,235,0.5);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .history-item .mood-badge {
+      padding: 3px 10px;
+      border-radius: 50px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .badge-happy      { background: #d1fae5; color: #065f46; }
+    .badge-stressed   { background: #fee2e2; color: #991b1b; }
+    .badge-anxious    { background: #fef3c7; color: #92400e; }
+    .badge-productive { background: #dbeafe; color: #1e40af; }
+    .badge-neutral    { background: #f3f4f6; color: #374151; }
+
+    /* ===== EMPTY STATE ===== */
+    .empty {
+      text-align: center;
+      color: #9ca3af;
+      padding: 30px 0 10px;
+    }
+
+    .empty-icon {
+      font-size: 40px;
+      display: block;
+      margin-bottom: 8px;
+      animation: emptyBounce 2s ease-in-out infinite;
+    }
+
+    @keyframes emptyBounce {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-6px); }
+    }
+
+    .empty p { font-size: 13px; font-weight: 500; color: #6b7280; }
+    .empty small { font-size: 11.5px; color: #9ca3af; }
+
+    /* ===== CHART ===== */
+    #chart { margin-top: 10px; }
+
+    /* ===== LOADING SPINNER ===== */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== RESULT PLACEHOLDER ===== */
+    .result-placeholder {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .ph-row {
+      height: 14px;
+      border-radius: 8px;
+      background: rgba(229,231,235,0.6);
+    }
+
+    .ph-row.wide  { width: 80%; }
+    .ph-row.mid   { width: 60%; }
+    .ph-row.short { width: 40%; }
+
+    /* pulse shimmer */
+    .shimmer {
+      background: linear-gradient(90deg, rgba(229,231,235,0.5) 25%, rgba(255,255,255,0.7) 50%, rgba(229,231,235,0.5) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+
+    @keyframes shimmer { to { background-position: -200% 0; } }
+  </style>
+</head>
+
+<body>
+
+<!-- BRAIN CHARACTER BACKGROUND -->
+<div class="brain-bg">
+  <svg viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="brainGrad" cx="50%" cy="45%" r="55%">
+        <stop offset="0%"   stop-color="#e879f9"/>
+        <stop offset="40%"  stop-color="#a855f7"/>
+        <stop offset="100%" stop-color="#7c3aed"/>
+      </radialGradient>
+      <radialGradient id="faceGrad" cx="50%" cy="40%" r="50%">
+        <stop offset="0%"   stop-color="#fdf4ff"/>
+        <stop offset="100%" stop-color="#f0abfc"/>
+      </radialGradient>
+      <filter id="softGlow">
+        <feGaussianBlur stdDeviation="6" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- ===== BRAIN LOBES ===== -->
+    <!-- Left lobe outer -->
+    <ellipse cx="175" cy="200" rx="105" ry="120"
+             fill="url(#brainGrad)" opacity="0.9" filter="url(#softGlow)"/>
+    <!-- Right lobe outer -->
+    <ellipse cx="305" cy="200" rx="105" ry="120"
+             fill="url(#brainGrad)" opacity="0.9" filter="url(#softGlow)"/>
+    <!-- Center bridge -->
+    <rect x="215" y="140" width="50" height="120" rx="25"
+          fill="url(#brainGrad)" opacity="0.8"/>
+
+    <!-- Left lobe highlight -->
+    <ellipse cx="158" cy="175" rx="55" ry="65"
+             fill="#d946ef" opacity="0.35"/>
+    <!-- Right lobe highlight -->
+    <ellipse cx="322" cy="175" rx="55" ry="65"
+             fill="#d946ef" opacity="0.35"/>
+
+    <!-- Brain fold lines - left -->
+    <path d="M130 155 Q155 148 175 160 Q195 170 185 190 Q175 210 155 205 Q135 200 130 185 Q125 168 130 155Z"
+          fill="#c026d3" opacity="0.25"/>
+    <path d="M120 200 Q145 193 165 205 Q182 218 172 238 Q162 255 142 250 Q122 245 117 228 Q112 210 120 200Z"
+          fill="#c026d3" opacity="0.2"/>
+    <path d="M140 245 Q162 238 178 250 Q194 263 185 278 Q176 292 158 289 Q140 286 136 271 Q132 256 140 245Z"
+          fill="#c026d3" opacity="0.18"/>
+
+    <!-- Brain fold lines - right -->
+    <path d="M350 155 Q325 148 305 160 Q285 170 295 190 Q305 210 325 205 Q345 200 350 185 Q355 168 350 155Z"
+          fill="#c026d3" opacity="0.25"/>
+    <path d="M360 200 Q335 193 315 205 Q298 218 308 238 Q318 255 338 250 Q358 245 363 228 Q368 210 360 200Z"
+          fill="#c026d3" opacity="0.2"/>
+    <path d="M340 245 Q318 238 302 250 Q286 263 295 278 Q304 292 322 289 Q340 286 344 271 Q348 256 340 245Z"
+          fill="#c026d3" opacity="0.18"/>
+
+    <!-- ===== CUTE FACE ===== -->
+    <!-- Face circle -->
+    <circle cx="240" cy="295" r="68" fill="url(#faceGrad)" opacity="0.95"/>
+    <circle cx="240" cy="295" r="68" fill="none" stroke="#e879f9" stroke-width="2.5" opacity="0.5"/>
+
+    <!-- Eyes -->
+    <circle cx="220" cy="285" r="10" fill="#7c3aed"/>
+    <circle cx="260" cy="285" r="10" fill="#7c3aed"/>
+    <!-- Eye shine -->
+    <circle cx="224" cy="281" r="4" fill="white" opacity="0.9"/>
+    <circle cx="264" cy="281" r="4" fill="white" opacity="0.9"/>
+    <!-- Pupil -->
+    <circle cx="221" cy="284" r="2" fill="#3b0764"/>
+    <circle cx="261" cy="284" r="2" fill="#3b0764"/>
+
+    <!-- Happy smile -->
+    <path d="M220 305 Q240 322 260 305"
+          stroke="#7c3aed" stroke-width="3" stroke-linecap="round" fill="none"/>
+
+    <!-- Blush cheeks -->
+    <ellipse cx="206" cy="300" rx="11" ry="7" fill="#f0abfc" opacity="0.6"/>
+    <ellipse cx="274" cy="300" rx="11" ry="7" fill="#f0abfc" opacity="0.6"/>
+
+    <!-- ===== SMALL STARS / SPARKLES ===== -->
+    <text x="90"  y="120" font-size="22" fill="#e879f9" opacity="0.7">✦</text>
+    <text x="370" y="130" font-size="18" fill="#a855f7" opacity="0.6">✦</text>
+    <text x="60"  y="280" font-size="14" fill="#d946ef" opacity="0.5">✦</text>
+    <text x="400" y="260" font-size="16" fill="#c026d3" opacity="0.5">✦</text>
+    <text x="200" y="390" font-size="12" fill="#a855f7" opacity="0.4">✦</text>
+    <text x="290" y="385" font-size="10" fill="#e879f9" opacity="0.4">✦</text>
+  </svg>
+</div>
+
+<!-- CUTE GHOST CHARACTER -->
+<div class="ghost">
+  <svg viewBox="0 0 54 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="27" cy="28" rx="22" ry="24" fill="white" opacity="0.9"/>
+    <path d="M5 28 Q5 56 5 60 Q5 64 9 62 Q13 60 17 62 Q21 64 27 62 Q33 64 37 62 Q41 60 45 62 Q49 64 49 60 Q49 56 49 28 Q49 6 27 6 Q5 6 5 28Z"
+          fill="white" opacity="0.9"/>
+    <!-- eyes -->
+    <circle cx="20" cy="30" r="4" fill="#e879b0"/>
+    <circle cx="34" cy="30" r="4" fill="#e879b0"/>
+    <circle cx="21" cy="29" r="1.5" fill="white"/>
+    <circle cx="35" cy="29" r="1.5" fill="white"/>
+    <!-- smile -->
+    <path d="M21 38 Q27 43 33 38" stroke="#e879b0" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <!-- blush -->
+    <ellipse cx="16" cy="36" rx="4" ry="2.5" fill="#f9a8d4" opacity="0.5"/>
+    <ellipse cx="38" cy="36" rx="4" ry="2.5" fill="#f9a8d4" opacity="0.5"/>
+  </svg>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div id="welcome">
+    👋 Welcome, User
+    <small>Have a great day ahead! ❤️</small>
+  </div>
+  <button class="logout" onclick="logout()">➜ Logout</button>
+</div>
+
+<!-- TITLE -->
+<div class="app-title">MindMitra</div>
+<p class="subtitle">Understand your emotions, embrace your journey ✨</p>
+
+<!-- GRID -->
+<div class="grid">
+
+  <!-- JOURNAL -->
+  <div class="card">
+    <h3>✍️ Write your thoughts</h3>
+    <p class="card-sub">Write freely. AI will analyze your emotional state.</p>
+    <textarea id="journal" placeholder="How was your day today?"></textarea>
+    <button class="analyze-btn" onclick="submitJournal()" id="analyzeBtn">✨ Analyze with AI</button>
+  </div>
+
+  <!-- RESULT -->
+  <div class="card" id="result">
+    <h3>🤖 AI Insights</h3>
+    <div class="result-placeholder" id="resultPlaceholder">
+      <div class="insight-box">
+        <b>Mood:</b> <span id="moodVal">--</span>
+      </div>
+      <div class="insight-box" id="reasonVal">--</div>
+      <div class="insight-box">
+        <b>Suggestions:</b>
+        <ul id="suggestList">
+          <li>--</li>
+          <li>--</li>
+          <li>--</li>
+        </ul>
+      </div>
+      <div class="insight-box" id="motivationVal">--</div>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="card">
+    <h3>📊 Mood Trend</h3>
+    <canvas id="chart"></canvas>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="card">
+    <h3>📅 Mood Calendar</h3>
+    <div id="calendar" class="calendar"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot dot-happy"></div> Happy</div>
+      <div class="legend-item"><div class="legend-dot dot-productive"></div> Productive</div>
+      <div class="legend-item"><div class="legend-dot dot-anxious"></div> Anxious</div>
+      <div class="legend-item"><div class="legend-dot dot-stressed"></div> Stressed</div>
+      <div class="legend-item"><div class="legend-dot dot-neutral"></div> Neutral</div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="card full-width">
+    <h3>🕒 Recent Entries</h3>
+    <div id="history"></div>
+  </div>
+
+</div>
+
+<script>
+const API = "http://localhost:5000";
+
+// SESSION CHECK
+const email = localStorage.getItem("userEmail");
+const name  = localStorage.getItem("userName");
+
+if (!email) {
+  window.location.href = "/";
+}
+
+document.getElementById("welcome").innerHTML =
+  `👋 Welcome, ${name || "User"}<small>Have a great day ahead! ❤️</small>`;
+
+// LOGOUT
+function logout(){
+  localStorage.clear();
+  window.location.href = "/";
+}
+
+// GLOBAL CHART
+let chart;
+
+// SUBMIT JOURNAL
+async function submitJournal(){
+  const text = document.getElementById("journal").value.trim();
+
+  if (!text) {
+    alert("Please write something first");
+    return;
+  }
+
+  const btn = document.getElementById("analyzeBtn");
+  btn.innerHTML = `<span class="spinner"></span> Analyzing...`;
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(API + "/journal", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ text, email })
+    });
+
+    if (!res.ok) throw new Error();
+
+    const data = await res.json();
+
+    // FULL INSIGHTS
+    document.getElementById("result").innerHTML = `
+      <h3>🤖 AI Insights</h3>
+      <div class="insight-box"><b>Mood:</b> <span class="mood-pill">${data.mood}</span></div>
+      <div class="insight-box">${data.reason}</div>
+      <div class="insight-box">
+        <b>Suggestions:</b>
+        <ul>${(data.suggestions || []).map(s=>`<li>${s}</li>`).join("")}</ul>
+      </div>
+      <div class="insight-box"><b>${data.motivation}</b></div>
+    `;
+
+    document.getElementById("journal").value = "";
+    await loadData();
+
+  } catch (err) {
+    alert("Server error. Check backend.");
+    console.log(err);
+  } finally {
+    btn.innerHTML = `✨ Analyze with AI`;
+    btn.disabled = false;
+  }
+}
+
+// LOAD DATA
+async function loadData(){
+  try {
+    const res  = await fetch(API + "/history/" + email);
+    const data = await res.json();
+
+    if (!data.length) {
+      document.getElementById("history").innerHTML = `
+        <div class="empty">
+          <span class="empty-icon">✏️</span>
+          <p>No journal entries yet.</p>
+          <small>Start writing to see your journey here ✨</small>
+        </div>`;
+      document.getElementById("calendar").innerHTML = "";
+      return;
+    }
+
+    // HISTORY
+    document.getElementById("history").innerHTML =
+      data.slice(0,5).map(d => `
+        <div class="history-item">
+          <span>${d.text.substring(0,60)}...</span>
+          <span class="mood-badge badge-${d.mood}">${d.mood}</span>
+        </div>
+      `).join("");
+
+    // CALENDAR
+    document.getElementById("calendar").innerHTML =
+      data.slice(0,20).map(d => `
+        <div class="day ${d.mood}" title="${d.mood}">
+          ${new Date(d.date).getDate()}
+        </div>
+      `).join("");
+
+    // CHART
+    if (chart) chart.destroy();
+
+    const chartData = data.slice(0,7);
+    chart = new Chart(document.getElementById("chart"), {
+      type: "line",
+      data: {
+        labels: chartData.map(d => new Date(d.date).toLocaleDateString()),
+        datasets: [{
+          label: "Mood Level",
+          data: chartData.map(d =>
+            d.mood === "happy"      ? 5 :
+            d.mood === "productive" ? 4 :
+            d.mood === "anxious"    ? 2 :
+            d.mood === "stressed"   ? 1 : 3
+          ),
+          tension: 0.45,
+          fill: true,
+          borderColor: "#8b5cf6",
+          backgroundColor: "rgba(139,92,246,0.12)",
+          pointBackgroundColor: "#f472b6",
+          pointBorderColor: "#fff",
+          pointRadius: 5,
+          pointBorderWidth: 2,
+        }]
+      },
+      options: {
+        plugins: {
+          legend: {
+            labels: {
+              color: "#9ca3af",
+              font: { family: "'Poppins', sans-serif", size: 11 }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { stepSize: 1, color: "#9ca3af", font: { size: 11 } },
+            grid: { color: "rgba(229,231,235,0.5)" }
+          },
+          x: {
+            ticks: { color: "#9ca3af", font: { size: 10 } },
+            grid: { color: "rgba(229,231,235,0.3)" }
+          }
+        }
+      }
+    });
+
+  } catch (err) {
+    console.log("Failed to load data", err);
+  }
+}
+
+// INITIAL LOAD
+loadData();
+</script>
+
+</body>
+</html>
